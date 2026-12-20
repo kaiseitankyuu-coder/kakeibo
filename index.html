@@ -106,7 +106,7 @@ dialog{border:0;border-radius:12px;width:min(92vw,440px);padding:18px;max-height
 <script>
 const $=id=>document.getElementById(id);
 const CATS={out:['サブスク','食費','日用品','交通費','趣味','交際費','衣服','医療','通信費','その他'],in:['バイト代','給料','お小遣い','振込・返金','その他']};
-const METHODS=['現金','PASMO','Suica','ゆうちょ銀行'];
+const METHODS=['現金','PASMO','Suica','PayPay','ゆうちょ銀行'];
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let data=read('kb_data',{budget:50000,initial:0,items:[],updatedAt:''});
 let meta=read('kb_meta',{url:'',key:'',rev:0,dirty:false});
