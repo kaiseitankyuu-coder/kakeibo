@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kaisei_Runway</title>
 <meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="kaisei_Runway"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="apple-touch-icon" href="icon.png">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -10,7 +10,7 @@
 <style>
 :root{--bg:#000;--card:#111;--ink:#fff;--sub:#a3a3a3;--line:#2a2a2a;--in:#34d399;--out:#f87171;--state:#34d399;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;padding-bottom:104px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 main,header{max-width:720px;margin:auto;padding:16px}
 header{display:flex;align-items:center;gap:16px}header>div{flex:1}
 h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:0 0 16px}
@@ -30,21 +30,24 @@ li span{flex:1;min-width:0;overflow-wrap:anywhere}ul{list-style:none;padding:0;m
 a{color:var(--ink)}.in{color:var(--in)}.out{color:var(--out)}
 dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);padding:24px;background:var(--card);color:var(--ink);max-height:90vh;overflow:auto}dialog::backdrop{background:#000c}
 #mSel{width:auto;margin:0;min-width:152px}
-#fab{position:fixed;right:24px;bottom:24px;width:64px;height:64px;border-radius:32px;background:#fff;color:#000;font-size:32px;padding:0;border:0;z-index:5}
-#undo{position:fixed;left:16px;right:104px;bottom:24px;background:#fff;color:#000;border-radius:8px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:5}#undo button{background:#000;color:#fff}
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(92vw,448px);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-radius:40px;background:rgba(17,17,17,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);z-index:5}
+#nav button{flex:1;min-height:48px;padding:8px;border:0;border-radius:24px;background:transparent;color:var(--sub);font-size:.8rem}
+#nav button.on{background:#fff;color:#000;font-weight:700}
+#nav #fab{flex:0 0 56px;width:56px;height:56px;border-radius:28px;background:#fff;color:#000;font-size:32px;line-height:1;padding:0;font-weight:400}
+#undo{position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:#fff;color:#000;border-radius:8px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:5}#undo button{background:#000;color:#fff}
 #cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.cw{text-align:center;color:var(--sub);font-size:.75rem}
 .cd{display:flex;flex-direction:column;align-items:center;min-height:64px;padding:8px 0;font-size:.7rem;line-height:1.3}.cd.sel{border-color:#fff}.cd b{font-size:.85rem}.sch{color:#fbbf24}
 .pies{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.pies>div{position:relative;height:272px}
 </style>
 </head>
 <body>
-<header><button id="menuBtn" aria-label="メニュー">☰</button><div><h1>kaisei_Runway</h1><small id="updated"></small></div><select id="mSel" aria-label="表示する月"></select></header>
+<header><div><h1>kaisei_Runway</h1><small id="updated"></small></div><select id="mSel" aria-label="表示する月"></select></header>
 <main>
   <section class="card hero" id="hero">
     <div id="heroLabel">今月の残り予算</div><strong id="remain"></strong>
     <div class="bar"><i id="meter"></i></div><div id="ratio"></div>
   </section>
-  <section class="card">
+  <section class="card" id="secTop">
     <div style="text-align:center;margin-bottom:10px">現在の合計金額<b id="balance" style="display:block;font-size:2rem"></b></div>
     <div class="stats"><div>月の入金<b class="in" id="mIn"></b></div><div>月の支出<b class="out" id="mOut"></b></div><div>月の予算<b id="mBud"></b></div></div>
   <div id="goal" style="text-align:center;margin-top:10px"></div>
@@ -64,7 +67,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
       <ul id="list"></ul></section>
   
 </main>
-<dialog id="menu"><h2>メニュー</h2><div class="col"><button id="openSet">設定・同期（予算・貯金目標・合言葉）</button><button id="mBal">手段別の残高と振替</button><button id="mOrd">表示の順番を編集</button><button id="mCsv">履歴をCSVで保存</button><button id="mClose">閉じる</button></div></dialog>
+<dialog id="menu"><h2>メニュー</h2><div class="col"><button id="openSet">設定・同期（予算・貯金目標・合言葉）</button><button id="mBal">手段別の残高と振替</button><button id="mCsv">履歴をCSVで保存</button><button id="mClose">閉じる</button></div></dialog>
 <dialog id="entryDlg"><div class="row"><button type="button" id="tabEntry" class="on">入出金</button><button type="button" id="tabSub">定期（支払い・入金）</button><button type="button" id="tabTf">振替</button></div><div id="entryPane"><h2>レシート読み取り</h2>
       <label id="drop">画像を選択、またはここにドロップ<input type="file" id="file" accept="image/*" hidden></label>
       <p><small id="ocr">読み取った内容は下の入力欄に入ります。確認して「追加する」を押してください。</small></p>
@@ -91,7 +94,6 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
         <button class="primary" style="width:100%">定期を登録</button>
       </form>
       <small id="subMsg" class="out"></small></div><div id="tfPane" hidden><p><small>手段のあいだでお金を移します（チャージなど）。収支には数えません。</small></p><form id="tfForm"><label>元<select id="tfFrom"></select></label><label>先<select id="tfTo"></select></label><label>金額（円）<input id="tfAmt" type="number" min="1" inputmode="numeric"></label><button class="primary" style="width:100%">振替を記録</button></form><small id="tfMsg" class="out"></small></div><button type="button" id="entryClose" style="width:100%;margin-top:8px">閉じる</button></dialog>
-<dialog id="ordDlg"><h2>表示の順番</h2><p><small>↑↓で並べ替え、チェックで表示／非表示を選べます。この端末だけの設定です。</small></p><div id="ordList"></div><button type="button" id="ordClose" style="width:100%;margin-top:16px">閉じる</button></dialog>
 <dialog id="balDlg"><h2>手段別の残高</h2><p><small>右の欄に「いま持っている金額」を入力します。入力した金額が、トップの「現在の合計金額」に反映されます。振替（チャージ）は「＋」の「振替」から記録します。</small></p><p><b id="balTotal"></b></p><div id="balList"></div><div class="pies" style="margin-top:16px"><div><canvas id="pieBal2"></canvas></div></div>
 <button type="button" id="balClose" style="width:100%;margin-top:16px">閉じる</button></dialog>
 <dialog id="dlg">
@@ -107,7 +109,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <p><small id="msg"></small></p>
   <div class="row"><button class="primary" id="saveSet">設定を保存</button><button id="close">閉じる</button></div>
 </dialog>
-<button id="fab" aria-label="入力">＋</button><div id="undo" hidden><span>削除しました</span><button id="undoBtn">元に戻す</button></div>
+<nav id="nav" aria-label="メインメニュー"><button data-tab="home">ホーム</button><button data-tab="hist">履歴</button><button id="fab" aria-label="入力">＋</button><button data-tab="graph">グラフ</button><button id="mMenuTab">メニュー</button></nav><div id="undo" hidden><span>削除しました</span><button id="undoBtn">元に戻す</button></div>
 <script>
 const $=id=>document.getElementById(id);
 const CATS={out:['サブスク','食費','日用品','交通費','趣味','交際費','衣服','医療','通信費','その他'],in:['バイト代','給料','お小遣い','振込・返金','その他']};
@@ -376,13 +378,13 @@ function renderPies(cur){
     const ls=Object.keys(by);
     pies.push(new Chart($(id),{type:'doughnut',data:{labels:ls,datasets:[{data:ls.map(k=>by[k]),backgroundColor:ls.map((k,i)=>PAL[i%PAL.length]),borderColor:'#111'}]},
       options:{maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:ls.length?name:name+'（データなし）'},legend:{position:'bottom'}},
-      onClick:(e,els)=>{if(els.length){catF=ls[els[0].index];catT=t;render();$('list').scrollIntoView({behavior:'smooth'})}}}}));
+      onClick:(e,els)=>{if(els.length){catF=ls[els[0].index];catT=t;render();showTab('hist')}}}}));
   });
 }
 function renderCrumb(month){
   const cr=$('crumb'),mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
   cr.replaceChildren();
-  if(catF)cr.append(mk('ホーム',()=>{catF='';viewMonth=ymd().slice(0,7);render()}),'›',mk(month.replace('-','年')+'月',()=>{catF='';render()}),'›',catF);
+  if(catF)cr.append(mk('ホーム',()=>{catF='';viewMonth=ymd().slice(0,7);render();showTab('home')}),'›',mk(month.replace('-','年')+'月',()=>{catF='';render()}),'›',catF);
 }
 const MCOL={'現金':'#facc15','PASMO':'#f472b6','Suica':'#38bdf8','PayPay':'#ef4444','ゆうちょ銀行':'#a3e635'};
 function balances(){
@@ -424,7 +426,6 @@ $('tfForm').onsubmit=e=>{
 };
 $('subType').onchange=()=>$('subCat').replaceChildren(...CATS[$('subType').value].map(c=>new Option(c)));
 $('undoBtn').onclick=()=>{if(lastDel){data.items.push(lastDel);lastDel=null;$('undo').hidden=true;changed()}};
-$('menuBtn').onclick=()=>$('menu').showModal();
 $('openSet').addEventListener('click',()=>$('menu').close());
 $('mBal').onclick=()=>{$('menu').close();$('balDlg').showModal()};
 $('mCsv').onclick=()=>$('csv').click();
@@ -434,25 +435,15 @@ function pane(k){[['entry','entryPane','tabEntry'],['sub','subPane','tabSub'],['
 $('tabEntry').onclick=()=>pane('entry');$('tabSub').onclick=()=>pane('sub');$('tabTf').onclick=()=>pane('tf');
 $('fab').onclick=()=>{stopEdit();pane('entry');$('entryDlg').showModal()};
 $('mSel').onchange=e=>{viewMonth=e.target.value;selDay='';render()};
-const SECS=[['secSub','定期（支払い・入金）'],['secCal','カレンダー'],['secPie','円グラフ'],['secLine','推移グラフ'],['secCat','カテゴリ別の支出'],['secMeth','手段別の入出金'],['secHist','履歴']];
-function secOrder(){const o=(meta.order||[]).filter(id=>SECS.some(x=>x[0]===id));SECS.forEach(([id])=>{if(!o.includes(id))o.push(id)});return o}
-function applyOrder(){const h=meta.hide||[];secOrder().forEach(id=>{const el=$(id);el.hidden=h.includes(id);document.querySelector('main').append(el)})}
-function renderOrd(){
-  const o=secOrder(),h=meta.hide||[],save=()=>{persist();applyOrder();renderOrd()};
-  $('ordList').replaceChildren(...o.map((id,i)=>{
-    const r=document.createElement('div'),up=document.createElement('button'),dn=document.createElement('button'),l=document.createElement('label'),c=document.createElement('input');
-    r.className='row';up.textContent='↑';dn.textContent='↓';up.setAttribute('aria-label','上へ');dn.setAttribute('aria-label','下へ');
-    up.disabled=i===0;dn.disabled=i===o.length-1;
-    up.onclick=()=>{[o[i-1],o[i]]=[o[i],o[i-1]];meta.order=o;save()};
-    dn.onclick=()=>{[o[i+1],o[i]]=[o[i],o[i+1]];meta.order=o;save()};
-    c.type='checkbox';c.checked=!h.includes(id);c.style.cssText='width:auto;margin:0 8px 0 0';
-    c.onchange=()=>{meta.hide=c.checked?h.filter(x=>x!==id):[...h,id];meta.order=o;save()};
-    l.style.flex='1';l.append(c,SECS.find(x=>x[0]===id)[1]);r.append(up,dn,l);return r;
-  }));
+const TABS={home:['hero','secTop','status','secSub','secCal'],hist:['secHist'],graph:['secPie','secLine','secCat','secMeth']};
+function showTab(t){
+  const on=new Set(TABS[t]);Object.values(TABS).flat().forEach(id=>$(id).hidden=!on.has(id));
+  document.querySelectorAll('#nav [data-tab]').forEach(b=>{const a=b.dataset.tab===t;b.className=a?'on':'';b.setAttribute('aria-current',a?'page':'false')});
+  window.scrollTo(0,0);if(t==='graph')render();
 }
-$('mOrd').onclick=()=>{$('menu').close();renderOrd();$('ordDlg').showModal()};
-$('ordClose').onclick=()=>$('ordDlg').close();
-applyOrder();
+document.querySelectorAll('#nav [data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('mMenuTab').onclick=()=>$('menu').showModal();
+showTab('home');
 $('date').value=ymd();setType('out');render();
 if(!meta.url)applySubs();
 if(meta.url){meta.dirty?push(true):pull(true)}
