@@ -51,7 +51,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   </section>
   <div id="status" role="status"></div>
   <section class="card"><h2>カレンダー</h2><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
-  <section class="card"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div></div></section>
+  <section class="card"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
   <div class="cols">
     
     <section class="card">
@@ -94,7 +94,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
         <button class="primary" style="width:100%">定期支払いを登録</button>
       </form>
       <ul id="subList"></ul><button type="button" id="subClose" style="width:100%;margin-top:16px">閉じる</button></dialog>
-<dialog id="balDlg"><h2>手段別の残高</h2><p><small>初期残高は右の欄に入力します（今の残高 ＝ 初期残高 ＋ 入金 － 支出 ± 振替）。</small></p><div id="balList"></div>
+<dialog id="balDlg"><h2>手段別の残高</h2><p><small>右の欄に「いま持っている金額」を入力します。入力した金額が、トップの「現在の合計金額」に反映されます。</small></p><p><b id="balTotal"></b></p><div id="balList"></div><div class="pies" style="margin-top:16px"><div><canvas id="pieBal2"></canvas></div></div>
 <h2 style="margin-top:24px">振替（チャージなど）</h2><form id="tfForm"><label>元<select id="tfFrom"></select></label><label>先<select id="tfTo"></select></label><label>金額（円）<input id="tfAmt" type="number" min="1" inputmode="numeric"></label><button class="primary" style="width:100%">振替を記録</button></form>
 <button type="button" id="balClose" style="width:100%;margin-top:16px">閉じる</button></dialog>
 <dialog id="dlg">
@@ -123,6 +123,7 @@ let type='out',filter='all',graph='bal',chart,version=0,timer,busy=false;
 const yen=n=>(n<0?'-':'')+'¥'+Math.abs(n).toLocaleString('ja-JP');
 const ymd=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const sum=(a,t)=>a.filter(x=>x.type===t).reduce((s,x)=>s+x.amount,0);
+const base=()=>Object.keys(data.mi||{}).length?Object.values(data.mi).reduce((a,b)=>a+(+b||0),0):data.initial;
 let viewMonth=ymd().slice(0,7),query='',editId='',pendingImg='',catF='',catT='out',selDay='',lastDel=null,undoT;data.mi=data.mi||{};data.goal=data.goal||0;data.cb=data.cb||{};
 function persist(){
   try{localStorage.setItem('kb_data',JSON.stringify(data));localStorage.setItem('kb_meta',JSON.stringify(meta))}
@@ -161,9 +162,9 @@ function render(){
   renderCal();renderPies(cur);renderBal();fillMonths();renderCrumb(month);
   const inc=sum(cur,'in'),exp=sum(cur,'out'),rest=data.budget-exp,r=data.budget>0?rest/data.budget:0;
   $('remain').textContent=yen(rest);$('mIn').textContent=yen(inc);$('mOut').textContent=yen(exp);$('mBud').textContent=yen(data.budget);
-  $('balance').textContent=yen(data.initial+sum(data.items,'in')-sum(data.items,'out'));
+  $('balance').textContent=yen(base()+sum(data.items,'in')-sum(data.items,'out'));
   $('heroLabel').textContent=`${+month.slice(5)}月の残り予算`;
-  const bal=data.initial+sum(data.items,'in')-sum(data.items,'out');
+  const bal=base()+sum(data.items,'in')-sum(data.items,'out');
   $('goal').textContent=data.goal>0?(bal>=data.goal?`貯金目標 ${yen(data.goal)} を達成しました`:`貯金目標 ${yen(data.goal)} まであと ${yen(data.goal-bal)}（${Math.max(0,Math.round(bal/data.goal*100))}%）`):'';
   const by={};cur.filter(x=>x.type==='out').forEach(x=>by[x.category]=(by[x.category]||0)+x.amount);
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
@@ -207,9 +208,9 @@ function draw(month){
   const line=(label,values,color)=>({label,data:values,borderColor:color,backgroundColor:color,cubicInterpolationMode:'monotone',pointRadius:2});
   let labels=days,sets,acc;
   if(graph==='bal'){
-    labels=[...new Set([...data.items.map(x=>x.date),today])].sort();acc=data.initial;
+    labels=[...new Set([...data.items.map(x=>x.date),today])].sort();acc=base();
     sets=[line('合計残高',labels.map(d=>acc+=on(d,'in')-on(d,'out')),'#60a5fa')];
-    labels=['初期',...labels];sets[0].data.unshift(data.initial);
+    labels=['初期',...labels];sets[0].data.unshift(base());
   }else if(graph==='cum'){acc=0;sets=[line('支出累計',days.map(d=>acc+=on(d,'out')),'#f87171')]}
   else sets=[line('入金',days.map(d=>on(d,'in')),'#34d399'),line('支出',days.map(d=>on(d,'out')),'#f87171')];
   chart?.destroy();
@@ -380,16 +381,36 @@ function renderCrumb(month){
   cr.replaceChildren();
   if(catF)cr.append(mk('ホーム',()=>{catF='';viewMonth=ymd().slice(0,7);render()}),'›',mk(month.replace('-','年')+'月',()=>{catF='';render()}),'›',catF);
 }
+const MCOL={'現金':'#facc15','PASMO':'#f472b6','Suica':'#38bdf8','PayPay':'#ef4444','ゆうちょ銀行':'#a3e635'};
+function balances(){
+  const mov={};let unset=0;METHODS.forEach(m=>mov[m]=0);
+  data.items.forEach(x=>{
+    if(x.type==='xfer'){mov[x.method]=(mov[x.method]||0)-x.amount;mov[x.to]=(mov[x.to]||0)+x.amount}
+    else{const v=x.type==='in'?x.amount:-x.amount;if(x.method)mov[x.method]=(mov[x.method]||0)+v;else unset+=v}
+  });
+  const b={};METHODS.forEach(m=>b[m]=(+data.mi[m]||0)+mov[m]);
+  return{b,mov,unset};
+}
+let mpies=[];
+function renderMethodPies(b){
+  mpies.forEach(p=>p.destroy());mpies=[];
+  if(!window.Chart)return;
+  const ls=METHODS.filter(m=>b[m]>0);
+  ['pieBal','pieBal2'].forEach(id=>mpies.push(new Chart($(id),{type:'doughnut',data:{labels:ls,datasets:[{data:ls.map(m=>b[m]),backgroundColor:ls.map(m=>MCOL[m]),borderColor:'#111'}]},
+    options:{maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:ls.length?'手段別の残高の割合':'手段別の残高の割合（残高なし）'},legend:{position:'bottom'}}}})));
+}
 function renderBal(){
-  if($('balList').contains(document.activeElement))return;
-  const b={};METHODS.forEach(m=>b[m]=+data.mi[m]||0);
-  data.items.forEach(x=>{if(x.type==='xfer'){b[x.method]=(b[x.method]||0)-x.amount;b[x.to]=(b[x.to]||0)+x.amount}else if(x.method)b[x.method]=(b[x.method]||0)+(x.type==='in'?x.amount:-x.amount)});
-  $('balList').replaceChildren(...METHODS.map(m=>{
-    const r=document.createElement('div'),n=document.createElement('b'),i=document.createElement('input');
-    r.className='row';n.style.flex='1';n.textContent=`${m}　${yen(b[m])}`;
-    i.type='number';i.placeholder='初期残高';i.value=data.mi[m]||'';i.style.cssText='width:152px;margin:0';
-    i.onchange=()=>{data.mi[m]=Math.round(+i.value)||0;changed()};r.append(n,i);return r;
-  }));
+  const{b,mov,unset}=balances();
+  if(!$('balList').contains(document.activeElement)){
+    $('balList').replaceChildren(...METHODS.map(m=>{
+      const r=document.createElement('div'),n=document.createElement('b'),i=document.createElement('input');
+      r.className='row';n.style.cssText=`flex:1;border-left:8px solid ${MCOL[m]};padding-left:8px`;n.textContent=m;
+      i.type='number';i.value=b[m];i.style.cssText='width:152px;margin:0';i.setAttribute('aria-label',m+'のいまの残高');
+      i.onchange=()=>{data.mi[m]=Math.round(+i.value||0)-mov[m];changed()};r.append(n,i);return r;
+    }));
+  }
+  $('balTotal').textContent='合計 '+yen(Object.values(b).reduce((a,v)=>a+v,0)+unset)+(unset?`（手段が未設定の記録 ${unset>0?'+':''}${yen(unset)} を含む）`:'');
+  renderMethodPies(b);
 }
 $('tfFrom').replaceChildren(...METHODS.map(c=>new Option(c)));$('tfTo').replaceChildren(...METHODS.map(c=>new Option(c)));$('tfTo').value=METHODS[1];
 $('tfForm').onsubmit=e=>{
