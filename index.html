@@ -50,8 +50,8 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <div id="goal" style="text-align:center;margin-top:10px"></div>
   </section>
   <div id="status" role="status"></div>
-  <section class="card" id="secSub"><h2>定期支払い（実行中）</h2><p><small id="subTotal"></small></p><ul id="subList"></ul></section>
-  <section class="card" id="secCal"><h2>カレンダー</h2><p><small>↻ は、これから自動で記録される定期支払い・定期入金の予定です。</small></p><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
+  <section class="card" id="secSub"><h2>定期（支払い・入金）</h2><p><small id="subTotal"></small></p><ul id="subList"></ul></section>
+  <section class="card" id="secCal"><h2>カレンダー</h2><p><small>↻ は、これから自動で記録される定期（支払い・入金）の予定です。</small></p><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
   <section class="card" id="secPie"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
   <section class="card" id="secLine"><h2>推移グラフ</h2>
       <div class="row" id="tabs"><button data-g="bal">合計残高</button><button data-g="cum">今月の支出累計</button><button data-g="day">日別の入出金</button></div>
@@ -60,12 +60,12 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <section class="card" id="secCat"><h2>カテゴリ別の支出（この月）</h2><div id="catList"></div></section>
   <section class="card" id="secMeth"><h2>手段別の入出金（この月）</h2><div id="methodList"></div></section>
   <section class="card" id="secHist"><h2>履歴</h2><div id="crumb" class="row"></div><input id="q" type="search" placeholder="検索（店名・カテゴリ・金額。全期間から探します）">
-      <div class="row" id="filters"><button data-f="all">すべて</button><button data-f="out">支出のみ</button><button data-f="in">入金のみ</button></div>
+      <div class="row" id="filters"><button data-f="all">すべて</button><button data-f="out">支出のみ</button><button data-f="in">入金のみ</button><button data-f="xfer">振替のみ</button></div>
       <ul id="list"></ul></section>
   
 </main>
 <dialog id="menu"><h2>メニュー</h2><div class="col"><button id="openSet">設定・同期（予算・貯金目標・合言葉）</button><button id="mBal">手段別の残高と振替</button><button id="mOrd">表示の順番を編集</button><button id="mCsv">履歴をCSVで保存</button><button id="mClose">閉じる</button></div></dialog>
-<dialog id="entryDlg"><div class="row"><button type="button" id="tabEntry" class="on">入出金</button><button type="button" id="tabSub">定期支払い</button></div><div id="entryPane"><h2>レシート読み取り</h2>
+<dialog id="entryDlg"><div class="row"><button type="button" id="tabEntry" class="on">入出金</button><button type="button" id="tabSub">定期（支払い・入金）</button><button type="button" id="tabTf">振替</button></div><div id="entryPane"><h2>レシート読み取り</h2>
       <label id="drop">画像を選択、またはここにドロップ<input type="file" id="file" accept="image/*" hidden></label>
       <p><small id="ocr">読み取った内容は下の入力欄に入ります。確認して「追加する」を押してください。</small></p>
       <h2>入出金を入力</h2>
@@ -88,17 +88,16 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
         <label>カテゴリ<select id="subCat"></select></label>
         <label>支払い手段<select id="subMethod"></select></label>
         <p><label><input type="checkbox" id="subNow" style="width:auto"> 開始月から今日までの分も記録する（手入力済みなら外す）</label></p>
-        <button class="primary" style="width:100%">定期支払いを登録</button>
+        <button class="primary" style="width:100%">定期を登録</button>
       </form>
-      <small id="subMsg" class="out"></small></div><button type="button" id="entryClose" style="width:100%;margin-top:8px">閉じる</button></dialog>
+      <small id="subMsg" class="out"></small></div><div id="tfPane" hidden><p><small>手段のあいだでお金を移します（チャージなど）。収支には数えません。</small></p><form id="tfForm"><label>元<select id="tfFrom"></select></label><label>先<select id="tfTo"></select></label><label>金額（円）<input id="tfAmt" type="number" min="1" inputmode="numeric"></label><button class="primary" style="width:100%">振替を記録</button></form><small id="tfMsg" class="out"></small></div><button type="button" id="entryClose" style="width:100%;margin-top:8px">閉じる</button></dialog>
 <dialog id="ordDlg"><h2>表示の順番</h2><p><small>↑↓で並べ替え、チェックで表示／非表示を選べます。この端末だけの設定です。</small></p><div id="ordList"></div><button type="button" id="ordClose" style="width:100%;margin-top:16px">閉じる</button></dialog>
-<dialog id="balDlg"><h2>手段別の残高</h2><p><small>右の欄に「いま持っている金額」を入力します。入力した金額が、トップの「現在の合計金額」に反映されます。</small></p><p><b id="balTotal"></b></p><div id="balList"></div><div class="pies" style="margin-top:16px"><div><canvas id="pieBal2"></canvas></div></div>
-<h2 style="margin-top:24px">振替（チャージなど）</h2><form id="tfForm"><label>元<select id="tfFrom"></select></label><label>先<select id="tfTo"></select></label><label>金額（円）<input id="tfAmt" type="number" min="1" inputmode="numeric"></label><button class="primary" style="width:100%">振替を記録</button></form>
+<dialog id="balDlg"><h2>手段別の残高</h2><p><small>右の欄に「いま持っている金額」を入力します。入力した金額が、トップの「現在の合計金額」に反映されます。振替（チャージ）は「＋」の「振替」から記録します。</small></p><p><b id="balTotal"></b></p><div id="balList"></div><div class="pies" style="margin-top:16px"><div><canvas id="pieBal2"></canvas></div></div>
 <button type="button" id="balClose" style="width:100%;margin-top:16px">閉じる</button></dialog>
 <dialog id="dlg">
   <h2>設定</h2>
   <label>今月の予算（円）<input id="sBud" type="number" min="0"></label>
-  <label>初期残高（円）<input id="sIni" type="number"></label>
+  
   <label>GASのWebアプリURL<input id="sUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
   <label>合言葉（Code.gsと同じもの）<input id="sKey" type="password"></label>
   <label>貯金の目標額（円）<input id="sGoal" type="number" min="0"></label>
@@ -121,7 +120,7 @@ let type='out',filter='all',graph='bal',chart,version=0,timer,busy=false;
 const yen=n=>(n<0?'-':'')+'¥'+Math.abs(n).toLocaleString('ja-JP');
 const ymd=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const sum=(a,t)=>a.filter(x=>x.type===t).reduce((s,x)=>s+x.amount,0);
-const base=()=>Object.keys(data.mi||{}).length?Object.values(data.mi).reduce((a,b)=>a+(+b||0),0):data.initial;
+const base=()=>Object.values(data.mi||{}).reduce((a,b)=>a+(+b||0),0);
 let viewMonth=ymd().slice(0,7),query='',editId='',pendingImg='',catF='',catT='out',selDay='',lastDel=null,undoT;data.mi=data.mi||{};data.goal=data.goal||0;data.cb=data.cb||{};
 function persist(){
   try{localStorage.setItem('kb_data',JSON.stringify(data));localStorage.setItem('kb_meta',JSON.stringify(meta))}
@@ -146,14 +145,14 @@ function applySubs(){
 }
 function renderSubs(){
   const live=s=>!s.to||ymd().slice(0,7)<=s.to;
-  $('subTotal').textContent=`いま支払い中の毎月の合計 ${yen(data.subs.filter(s=>live(s)&&s.type!=='in').reduce((t,s)=>t+s.amount,0))}。終了月を過ぎると自動で止まります。`;
+  $('subTotal').textContent=`実行中の毎月の支払い合計 ${yen(data.subs.filter(s=>live(s)&&s.type!=='in').reduce((t,s)=>t+s.amount,0))}。終了月を過ぎると自動で止まります。`;
   $('subList').replaceChildren(...data.subs.filter(live).sort((a,b)=>a.day-b.day).map(s=>{
     const li=document.createElement('li'),t=document.createElement('span'),d=document.createElement('button');
     t.textContent=`${s.type==='in'?'入金　':''}毎月${s.day}日　${s.name}　${yen(s.amount)}　${s.method?s.method+'　':''}${s.from?s.from+'〜'+(s.to||'無期限'):(s.to?'〜'+s.to:'無期限')}${live(s)?'':'（終了）'}`;d.textContent='削除';if(!live(s))li.style.opacity='.55';
-    d.onclick=()=>{if(confirm('この定期支払いを削除しますか？過去の記録は残ります。')){data.subs=data.subs.filter(x=>x.id!==s.id);changed()}};
+    d.onclick=()=>{if(confirm('この定期を削除しますか？過去の記録は残ります。')){data.subs=data.subs.filter(x=>x.id!==s.id);changed()}};
     li.append(t,d);return li;
   }));
-  if(!data.subs.some(live))$('subList').textContent='登録されている定期支払いはありません。＋から追加できます。';
+  if(!data.subs.some(live))$('subList').textContent='登録されている定期はありません。＋から追加できます。';
 }
 function render(){
   renderSubs();
@@ -297,11 +296,11 @@ function applySettings(){
   const url=$('sUrl').value.trim(),key=$('sKey').value;
   if(url!==meta.url){meta.rev=0}
   meta.url=url;meta.key=key;
-  const b=Math.round(+$('sBud').value),i=Math.round(+$('sIni').value),g=Math.max(0,Math.round(+$('sGoal').value)||0),cb={};
+  const b=Math.round(+$('sBud').value),g=Math.max(0,Math.round(+$('sGoal').value)||0),cb={};
   $('sCb').value.split('\n').forEach(l=>{const m=l.trim().match(/^(.+?)[\s:：]+(\d+)$/);if(m)cb[m[1]]=+m[2]});
-  if(b!==data.budget||i!==data.initial||g!==data.goal||JSON.stringify(cb)!==JSON.stringify(data.cb)){data.budget=b;data.initial=i;data.goal=g;data.cb=cb;changed()}else persist();
+  if(b!==data.budget||g!==data.goal||JSON.stringify(cb)!==JSON.stringify(data.cb)){data.budget=b;data.goal=g;data.cb=cb;changed()}else persist();
 }
-$('openSet').onclick=()=>{$('sGoal').value=data.goal||'';$('sCb').value=Object.entries(data.cb).map(([k,v])=>k+' '+v).join('\n');$('sBud').value=data.budget;$('sIni').value=data.initial;$('sUrl').value=meta.url;$('sKey').value=meta.key;$('msg').textContent='';$('dlg').showModal()};
+$('openSet').onclick=()=>{$('sGoal').value=data.goal||'';$('sCb').value=Object.entries(data.cb).map(([k,v])=>k+' '+v).join('\n');$('sBud').value=data.budget;$('sUrl').value=meta.url;$('sKey').value=meta.key;$('msg').textContent='';$('dlg').showModal()};
 $('saveSet').onclick=()=>{applySettings();say('設定を保存しました')};
 $('close').onclick=()=>$('dlg').close();
 $('test').onclick=async()=>{applySettings();say('接続中…');try{await api({action:'ping'});say('接続できました')}catch(e){say('接続できません：'+e.message)}};
@@ -419,9 +418,9 @@ function renderBal(){
 $('tfFrom').replaceChildren(...METHODS.map(c=>new Option(c)));$('tfTo').replaceChildren(...METHODS.map(c=>new Option(c)));$('tfTo').value=METHODS[1];
 $('tfForm').onsubmit=e=>{
   e.preventDefault();const a=Math.round(+$('tfAmt').value),f=$('tfFrom').value,t=$('tfTo').value;
-  if(!(a>0)||f===t)return say('金額と、別々の手段を選んでください');
+  if(!(a>0)||f===t)return $('tfMsg').textContent='金額と、別々の手段を選んでください';
   data.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),date:ymd(),type:'xfer',category:'振替',method:f,to:t,memo:`${f}→${t}`,amount:a});
-  $('tfAmt').value='';changed();
+  $('tfAmt').value='';$('tfMsg').textContent='';$('entryDlg').close();changed();
 };
 $('subType').onchange=()=>$('subCat').replaceChildren(...CATS[$('subType').value].map(c=>new Option(c)));
 $('undoBtn').onclick=()=>{if(lastDel){data.items.push(lastDel);lastDel=null;$('undo').hidden=true;changed()}};
@@ -431,11 +430,11 @@ $('mBal').onclick=()=>{$('menu').close();$('balDlg').showModal()};
 $('mCsv').onclick=()=>$('csv').click();
 $('mClose').onclick=()=>$('menu').close();
 ['balClose','entryClose'].forEach(id=>$(id).onclick=e=>e.target.closest('dialog').close());
-function pane(k){$('entryPane').hidden=k!=='entry';$('subPane').hidden=k!=='sub';$('tabEntry').className=k==='entry'?'on':'';$('tabSub').className=k==='sub'?'on':''}
-$('tabEntry').onclick=()=>pane('entry');$('tabSub').onclick=()=>pane('sub');
+function pane(k){[['entry','entryPane','tabEntry'],['sub','subPane','tabSub'],['tf','tfPane','tabTf']].forEach(([n,p,t])=>{$(p).hidden=k!==n;$(t).className=k===n?'on':''})}
+$('tabEntry').onclick=()=>pane('entry');$('tabSub').onclick=()=>pane('sub');$('tabTf').onclick=()=>pane('tf');
 $('fab').onclick=()=>{stopEdit();pane('entry');$('entryDlg').showModal()};
 $('mSel').onchange=e=>{viewMonth=e.target.value;selDay='';render()};
-const SECS=[['secSub','定期支払い（実行中）'],['secCal','カレンダー'],['secPie','円グラフ'],['secLine','推移グラフ'],['secCat','カテゴリ別の支出'],['secMeth','手段別の入出金'],['secHist','履歴']];
+const SECS=[['secSub','定期（支払い・入金）'],['secCal','カレンダー'],['secPie','円グラフ'],['secLine','推移グラフ'],['secCat','カテゴリ別の支出'],['secMeth','手段別の入出金'],['secHist','履歴']];
 function secOrder(){const o=(meta.order||[]).filter(id=>SECS.some(x=>x[0]===id));SECS.forEach(([id])=>{if(!o.includes(id))o.push(id)});return o}
 function applyOrder(){const h=meta.hide||[];secOrder().forEach(id=>{const el=$(id);el.hidden=h.includes(id);document.querySelector('main').append(el)})}
 function renderOrd(){
