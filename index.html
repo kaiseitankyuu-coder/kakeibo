@@ -33,7 +33,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
 #fab{position:fixed;right:24px;bottom:24px;width:64px;height:64px;border-radius:32px;background:#fff;color:#000;font-size:32px;padding:0;border:0;z-index:5}
 #undo{position:fixed;left:16px;right:104px;bottom:24px;background:#fff;color:#000;border-radius:8px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:5}#undo button{background:#000;color:#fff}
 #cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.cw{text-align:center;color:var(--sub);font-size:.75rem}
-.cd{display:flex;flex-direction:column;align-items:center;min-height:64px;padding:8px 0;font-size:.7rem;line-height:1.3}.cd.sel{border-color:#fff}.cd b{font-size:.85rem}
+.cd{display:flex;flex-direction:column;align-items:center;min-height:64px;padding:8px 0;font-size:.7rem;line-height:1.3}.cd.sel{border-color:#fff}.cd b{font-size:.85rem}.sch{color:#fbbf24}
 .pies{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.pies>div{position:relative;height:272px}
 </style>
 </head>
@@ -50,7 +50,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <div id="goal" style="text-align:center;margin-top:10px"></div>
   </section>
   <div id="status" role="status"></div>
-  <section class="card"><h2>カレンダー</h2><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
+  <section class="card"><h2>カレンダー</h2><p><small>↻ は、これから自動で記録される定期支払い・定期入金の予定です。</small></p><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
   <section class="card"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
   <div class="cols">
     
@@ -348,9 +348,11 @@ const PAL=['#60a5fa','#f472b6','#fbbf24','#a78bfa','#34d399','#fb923c','#22d3ee'
 function fillMonths(){
   const set=new Set([ymd().slice(0,7),viewMonth,...data.items.map(x=>x.date.slice(0,7))]);
   for(let i=1;i<12;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);set.add(ymd(d).slice(0,7))}
+  for(let i=1;i<=3;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+i);set.add(ymd(d).slice(0,7))}
   const ms=[...set].sort().reverse(),sel=$('mSel');
   if(sel.options.length!==ms.length||sel.value!==viewMonth){sel.replaceChildren(...ms.map(m=>new Option(m.replace('-','年')+'月',m)));sel.value=viewMonth}
 }
+const sched=ds=>{const mo=ds.slice(0,7);return data.subs.filter(s=>ds>ymd()&&(!s.from||s.from<=mo)&&(!s.to||mo<=s.to)&&due(mo,s.day)===ds&&!data.items.some(x=>x.id===`sub-${s.id}-${mo}`))};
 function renderCal(){
   const[y,m]=viewMonth.split('-').map(Number),n=new Date(y,m,0).getDate(),c=$('cal');
   c.replaceChildren(...['日','月','火','水','木','金','土'].map(w=>{const d=document.createElement('div');d.className='cw';d.textContent=w;return d}));
@@ -359,10 +361,13 @@ function renderCal(){
     const ds=`${viewMonth}-${String(d).padStart(2,'0')}`,its=data.items.filter(x=>x.date===ds),b=document.createElement('button'),t=document.createElement('b');
     b.className='cd'+(ds===selDay?' sel':'');t.textContent=d;b.append(t);
     [[sum(its,'in'),'in','+'],[sum(its,'out'),'out','-']].forEach(([v,k,p])=>{if(v){const e=document.createElement('span');e.className=k;e.textContent=p+short(v);b.append(e)}});
+    const sc=sched(ds);
+    if(sc.length){const sv=sc.reduce((a,s)=>a+(s.type==='in'?s.amount:-s.amount),0),e=document.createElement('span');e.className='sch';e.textContent=`↻${sv>=0?'+':'-'}${short(Math.abs(sv))}`;b.append(e)}
     b.onclick=()=>{selDay=selDay===ds?'':ds;renderCal()};c.append(b);
   }
   const dd=$('dayDetail');dd.replaceChildren();
   if(selDay)data.items.filter(x=>x.date===selDay).forEach(x=>{const p=document.createElement('div');p.textContent=`${x.type==='in'?'+':x.type==='out'?'-':'⇄'}${yen(x.amount)}　${x.category}${x.method?'['+x.method+']':''}　${x.memo}`;dd.append(p)});
+  if(selDay)sched(selDay).forEach(s=>{const p=document.createElement('div');p.textContent=`↻ ${s.type==='in'?'+':'-'}${yen(s.amount)}　${s.name}${s.method?'['+s.method+']':''}（予定）`;p.style.color='#fbbf24';dd.append(p)});
 }
 let pies=[];
 function renderPies(cur){
