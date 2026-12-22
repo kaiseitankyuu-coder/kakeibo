@@ -53,19 +53,18 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <div id="goal" style="text-align:center;margin-top:10px"></div>
   </section>
   <div id="status" role="status"></div>
-  <section class="card" id="secSub"><h2>定期（支払い・入金）</h2><p><small id="subTotal"></small></p><ul id="subList"></ul></section>
   <section class="card" id="secCal"><h2>カレンダー</h2><p><small>↻ は、これから自動で記録される定期（支払い・入金）の予定です。</small></p><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
-  <section class="card" id="secPie"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
+  <section class="card" id="secSub"><h2>定期（支払い・入金）</h2><p><small id="subTotal"></small></p><ul id="subList"></ul></section>
   <section class="card" id="secLine"><h2>推移グラフ</h2>
       <div class="row" id="tabs"><button data-g="bal">合計残高</button><button data-g="cum">今月の支出累計</button><button data-g="day">日別の入出金</button></div>
       <div style="position:relative;height:260px"><canvas id="chart"></canvas></div>
       </section>
+  <section class="card" id="secPie"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
   <section class="card" id="secCat"><h2>カテゴリ別の支出（この月）</h2><div id="catList"></div></section>
   <section class="card" id="secMeth"><h2>手段別の入出金（この月）</h2><div id="methodList"></div></section>
   <section class="card" id="secHist"><h2>履歴</h2><div id="crumb" class="row"></div><input id="q" type="search" placeholder="検索（店名・カテゴリ・金額。全期間から探します）">
       <div class="row" id="filters"><button data-f="all">すべて</button><button data-f="out">支出のみ</button><button data-f="in">入金のみ</button><button data-f="xfer">振替のみ</button></div>
       <ul id="list"></ul></section>
-  
 </main>
 <dialog id="menu"><h2>メニュー</h2><div class="col"><button id="openSet">設定・同期（予算・貯金目標・合言葉）</button><button id="mBal">手段別の残高と振替</button><button id="mCsv">履歴をCSVで保存</button><button id="mClose">閉じる</button></div></dialog>
 <dialog id="entryDlg"><div class="row"><button type="button" id="tabEntry" class="on">入出金</button><button type="button" id="tabSub">定期（支払い・入金）</button><button type="button" id="tabTf">振替</button></div><div id="entryPane"><h2>レシート読み取り</h2>
@@ -113,7 +112,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
 <script>
 const $=id=>document.getElementById(id);
 const CATS={out:['サブスク','食費','日用品','交通費','趣味','交際費','衣服','医療','通信費','その他'],in:['バイト代','給料','お小遣い','振込・返金','その他']};
-const METHODS=['現金','PASMO','Suica','PayPay','ゆうちょ銀行'];
+const METHODS=['現金','PASMO','Suica','PayPay','Starbucks Card','ゆうちょ銀行'];
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let data=read('kb_data',{budget:50000,initial:0,items:[],updatedAt:''});
 let meta=read('kb_meta',{url:'',key:'',rev:0,dirty:false});
@@ -386,7 +385,7 @@ function renderCrumb(month){
   cr.replaceChildren();
   if(catF)cr.append(mk('ホーム',()=>{catF='';viewMonth=ymd().slice(0,7);render();showTab('home')}),'›',mk(month.replace('-','年')+'月',()=>{catF='';render()}),'›',catF);
 }
-const MCOL={'現金':'#facc15','PASMO':'#f472b6','Suica':'#38bdf8','PayPay':'#ef4444','ゆうちょ銀行':'#a3e635'};
+const MCOL={'現金':'#facc15','PASMO':'#f472b6','Suica':'#38bdf8','PayPay':'#ef4444','Starbucks Card':'#0f7b55','ゆうちょ銀行':'#a3e635'};
 function balances(){
   const mov={};let unset=0;METHODS.forEach(m=>mov[m]=0);
   data.items.forEach(x=>{
