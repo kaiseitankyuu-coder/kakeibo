@@ -17,6 +17,7 @@ h1{font-size:1.1rem;margin:0}h2{font-size:1rem;margin:0 0 16px}
 small,#status{color:var(--sub);font-size:.8rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 16px;margin-bottom:16px;min-width:0}
 .hero{text-align:center}.hero strong{display:block;font-size:clamp(2.5rem,12vw,4.5rem);color:var(--state)}
+#perDay{margin-top:8px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--state)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.stats b{display:block;font-size:clamp(1rem,4vw,1.5rem)}
 input,select,button,textarea{font:inherit;font-size:16px;padding:8px 16px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:#000;color:var(--ink)}
@@ -45,7 +46,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
 <main>
   <section class="card hero" id="hero">
     <div id="heroLabel">今月の残り予算</div><strong id="remain"></strong>
-    <div class="bar"><i id="meter"></i></div><div id="ratio"></div>
+    <div class="bar"><i id="meter"></i></div><div id="ratio"></div><div id="perDay" hidden></div>
   </section>
   <section class="card" id="secTop">
     <div style="text-align:center;margin-bottom:10px">現在の合計金額<b id="balance" style="display:block;font-size:2rem"></b></div>
@@ -181,6 +182,8 @@ function render(){
   Object.entries(mt).forEach(([k,v])=>{const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');d.style.cssText='display:flex;justify-content:space-between;gap:8px;padding:3px 0';a.textContent=k;b.textContent=`+${yen(v.in)}　-${yen(v.out)}`;d.append(a,b);$('methodList').append(d)});
   $('meter').style.width=Math.max(0,Math.min(1,r))*100+'%';
   $('ratio').textContent=rest<0?'予算オーバーです':`残り ${Math.round(r*100)}%`;
+  const pdEl=$('perDay'),nowD=new Date(),dLeft=Math.max(1,new Date(nowD.getFullYear(),nowD.getMonth()+1,0).getDate()-nowD.getDate()+1);
+  if(data.budget>0&&month===ymd().slice(0,7)){pdEl.hidden=false;pdEl.textContent=rest<0?`あと ${dLeft} 日 ・ 予算オーバー（${yen(-rest)} オーバー）`:`あと ${dLeft} 日 ・ 1日あたり ${yen(Math.floor(rest/dLeft))}`}else pdEl.hidden=true;
   $('hero').style.setProperty('--state',r>.5?'#34d399':r>.2?'#fbbf24':'#f87171');
   const u=data.updatedAt&&new Date(data.updatedAt);
   $('updated').textContent=u?`最終更新 ${u.getMonth()+1}月${u.getDate()}日 ${u.getHours()}時${String(u.getMinutes()).padStart(2,'0')}分`:'まだ更新していません';
