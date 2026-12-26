@@ -54,6 +54,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <div id="goal" style="text-align:center;margin-top:10px"></div>
   </section>
   <div id="status" role="status"></div>
+  <section class="card" id="secQuick"><div class="row" style="justify-content:space-between;margin-bottom:16px"><h2 style="margin:0">クイック登録</h2><button type="button" id="qEdit">編集</button></div><div id="quickList" class="row"></div><small id="quickNote"></small></section>
   <section class="card" id="secCal"><h2>カレンダー</h2><p><small>↻ は、これから自動で記録される定期（支払い・入金）の予定です。</small></p><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
   <section class="card" id="secSub"><h2>定期（支払い・入金）</h2><p><small id="subTotal"></small></p><ul id="subList"></ul></section>
   <section class="card" id="secLine"><h2>推移グラフ</h2>
@@ -71,6 +72,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
 <dialog id="menu"><h2>メニュー</h2><div class="col"><button id="openSet">設定・同期（予算・貯金目標・合言葉）</button><button id="mBal">手段別の残高と振替</button><button id="mCsv">履歴をCSVで保存</button><button id="mClose">閉じる</button></div></dialog>
 <dialog id="entryDlg"><div class="row"><button type="button" id="tabEntry" class="on">入出金</button><button type="button" id="tabSub">定期（支払い・入金）</button><button type="button" id="tabTf">振替</button></div><div id="entryPane"><h2>レシート読み取り</h2>
       <label id="drop">画像を選択、またはここにドロップ<input type="file" id="file" accept="image/*" hidden></label>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="scanOn" checked style="width:auto;margin:0"> スキャン風に補正する</label><img id="scanPrev" alt="補正後のレシート" hidden style="max-width:100%;max-height:240px;border-radius:8px;margin-bottom:8px">
       <p><small id="ocr">読み取った内容は下の入力欄に入ります。確認して「追加する」を押してください。</small></p>
       <h2>入出金を入力</h2>
       <form id="form">
@@ -80,7 +82,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
         <label>カテゴリ<select id="cat"></select></label>
         <label>手段（どれで払った・受け取った）<select id="method"></select></label>
         <label>店名・メモ<input id="memo" maxlength="80"></label>
-        <button class="primary" id="ok" style="width:100%">追加する</button><button type="button" id="cancelEdit" hidden style="width:100%;margin-top:6px">編集をやめる</button>
+        <button class="primary" id="ok" style="width:100%">追加する</button><button type="button" id="cancelEdit" hidden style="width:100%;margin-top:6px">編集をやめる</button><button type="button" id="qAdd" style="width:100%;margin-top:8px">この内容をクイック登録に追加</button>
       </form>
       </div><div id="subPane" hidden><p><small>毎月、決まった日に自動で記録します（入金も登録できます）。</small></p><form id="subForm">
         <label>種類<select id="subType"><option value="out">支出</option><option value="in">入金</option></select></label>
@@ -114,7 +116,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
 <nav id="nav" aria-label="メインメニュー"><button data-tab="home">ホーム</button><button data-tab="hist">履歴</button><button id="fab" aria-label="入力">＋</button><button data-tab="graph">グラフ</button><button id="mMenuTab">メニュー</button></nav><div id="undo" hidden><span>削除しました</span><button id="undoBtn">元に戻す</button></div>
 <script>
 const $=id=>document.getElementById(id);
-const CATS={out:['サブスク','食費','日用品','交通費','趣味','交際費','衣服','医療','通信費','その他'],in:['バイト代','給料','お小遣い','振込・返金','その他']};
+const CATS={out:['サブスク','食費','日用品','交通費','趣味','交際費','衣服','医療','通信費','その他'],in:['脇事務所','お小遣い','返金','その他']};
 const METHODS=['現金','PASMO','Suica','PayPay','Starbucks Card','ゆうちょ銀行'];
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let data=read('kb_data',{budget:50000,initial:0,items:[],updatedAt:''});
@@ -126,7 +128,7 @@ const ymd=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(
 const sum=(a,t)=>a.filter(x=>x.type===t).reduce((s,x)=>s+x.amount,0);
 const budgetOf=m=>{const k=Object.keys(data.bud||{}).filter(x=>x<=m).sort().pop();return k?data.bud[k]:data.budget};
 const base=()=>Object.values(data.mi||{}).reduce((a,b)=>a+(+b||0),0);
-let viewMonth=ymd().slice(0,7),query='',editId='',pendingImg='',catF='',catT='out',selDay=ymd(),lastDel=null,undoT;data.mi=data.mi||{};data.bud=data.bud||{};data.goal=data.goal||0;data.cb=data.cb||{};
+let viewMonth=ymd().slice(0,7),query='',editId='',pendingImg='',catF='',catT='out',selDay=ymd(),lastDel=null,undoAct=null,undoT;data.mi=data.mi||{};data.bud=data.bud||{};data.quick=data.quick||[];data.goal=data.goal||0;data.cb=data.cb||{};
 function persist(){
   try{localStorage.setItem('kb_data',JSON.stringify(data));localStorage.setItem('kb_meta',JSON.stringify(meta))}
   catch{$('status').textContent='このブラウザでは端末内に保存できません。ファイルをダウンロードして開いてください。'}
@@ -162,7 +164,7 @@ function renderSubs(){
 function render(){
   renderSubs();
   const month=viewMonth,cur=data.items.filter(x=>x.date.startsWith(month));
-  renderCal();renderPies(cur);renderBal();fillMonths();renderCrumb(month);renderMon();
+  renderCal();renderPies(cur);renderBal();fillMonths();renderCrumb(month);renderMon();renderQuick();
   const inc=sum(cur,'in'),exp=sum(cur,'out'),bud=budgetOf(month),rest=bud-exp,r=bud>0?rest/bud:0;
   $('remain').textContent=yen(rest);$('mIn').textContent=yen(inc);$('mOut').textContent=yen(exp);$('mBud').textContent=yen(bud);
   $('balance').textContent=yen(base()+sum(data.items,'in')-sum(data.items,'out'));
@@ -196,7 +198,7 @@ function render(){
     const li=document.createElement('li'),s=document.createElement('span'),a=document.createElement('b'),d=document.createElement('button');
     s.textContent=`${x.date}　${x.category}${x.method?'　['+x.method+']':''}　${x.memo}`;
     a.className=x.type==='xfer'?'':x.type;a.textContent=(x.type==='xfer'?'⇄':x.type==='in'?'+':'-')+yen(x.amount);
-    d.textContent='削除';d.onclick=()=>{data.items=data.items.filter(i=>i.id!==x.id);lastDel=x;changed();$('undo').hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>$('undo').hidden=true,8000)};
+    d.textContent='削除';d.onclick=()=>{data.items=data.items.filter(i=>i.id!==x.id);lastDel=x;undoAct=null;$('undo').querySelector('span').textContent='削除しました';changed();$('undo').hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>$('undo').hidden=true,8000)};
     const ed=document.createElement('button');ed.textContent='編集';ed.onclick=()=>startEdit(x);
     if(/^https:\/\/drive\.google\.com\//.test(x.img||'')){const l=document.createElement('a');l.href=x.img;l.target='_blank';l.rel='noopener';l.textContent='📷';s.append(' ',l)}
     li.append(s,a,...(x.type==='xfer'?[]:[ed]),d);return li;
@@ -239,13 +241,16 @@ $('form').onsubmit=e=>{
 };
 async function receipt(f){
   if(!f?.type.startsWith('image/'))return;
+  lastFile=f;
   if(!window.Tesseract){$('ocr').textContent='読み取り機能を取得できません。通信を確認するか、手入力してください。';return}
   $('ocr').textContent='読み取り中…（初回は1分ほどかかることがあります）';
-  pendingImg=await shrink(f).catch(()=>'');
+  let cv=null;
+  try{cv=await scanCanvas(f,$('scanOn').checked)}catch{}
+  if(cv){pendingImg=cv.toDataURL('image/jpeg',.75).split(',')[1];$('scanPrev').src=cv.toDataURL('image/jpeg',.6);$('scanPrev').hidden=false}else pendingImg='';
   let worker;
   try{
     worker=await Tesseract.createWorker('jpn');
-    const {data:{text}}=await worker.recognize(f);
+    const {data:{text}}=await worker.recognize(cv||f);
     const lines=text.normalize('NFKC').split('\n').map(l=>l.replace(/\s/g,'')).filter(Boolean);
     const nums=l=>[...l.matchAll(/\d{1,3}(?:[,.]\d{3})+|\d+/g)].map(m=>+m[0].replace(/[,.]/g,'')).filter(n=>n<1e7);
     let total=lines.filter(l=>/合計|お会計|お支払|総額/.test(l)&&!/小計|点数|税/.test(l)).flatMap(nums).pop();
@@ -294,7 +299,7 @@ async function pull(auto){
     const j=await api({action:'load'});
     if(!j.rev)say('シートはまだ空です。「シートへ保存する」を押してください');
     else if(v===version){
-      data={...j.data,subs:j.data.subs||data.subs,goal:j.data.goal||0,cb:j.data.cb||{},mi:j.data.mi||{},bud:j.data.bud||{},updatedAt:new Date().toISOString()};meta.rev=j.rev;meta.dirty=false;persist();render();say('シートから読み込みました');applySubs();
+      data={...j.data,subs:j.data.subs||data.subs,goal:j.data.goal||0,cb:j.data.cb||{},mi:j.data.mi||{},bud:j.data.bud||{},quick:Array.isArray(j.data.quick)?j.data.quick:data.quick,updatedAt:new Date().toISOString()};meta.rev=j.rev;meta.dirty=false;persist();render();say('シートから読み込みました');applySubs();
     }
   }catch(e){say('読み込めませんでした：'+e.message)}
   finally{busy=false}
@@ -314,7 +319,7 @@ $('test').onclick=async()=>{applySettings();say('接続中…');try{await api({a
 $('pull').onclick=()=>{applySettings();pull(false)};
 $('push').onclick=()=>{applySettings();clearTimeout(timer);push(false)};
 window.addEventListener('online',()=>{if(meta.url&&meta.dirty)push(true)});
-function startEdit(x){editId=x.id;setType(x.type);$('amount').value=x.amount;$('date').value=x.date;$('cat').value=x.category;$('method').value=x.method||METHODS[0];$('memo').value=x.memo;$('ok').textContent='更新する';$('cancelEdit').hidden=false;$('ocr').textContent='編集中です。直したら「更新する」を押してください。';pane('entry');$('entryDlg').showModal()}
+function startEdit(x){editId=x.id;setType(x.type);$('amount').value=x.amount;$('date').value=x.date;if(![...$('cat').options].some(o=>o.value===x.category))$('cat').add(new Option(x.category));$('cat').value=x.category;$('method').value=x.method||METHODS[0];$('memo').value=x.memo;$('ok').textContent='更新する';$('cancelEdit').hidden=false;$('ocr').textContent='編集中です。直したら「更新する」を押してください。';pane('entry');$('entryDlg').showModal()}
 function stopEdit(){editId='';$('ok').textContent='追加する';$('cancelEdit').hidden=true}
 $('cancelEdit').onclick=stopEdit;
 const shift=n=>{const[y,m]=viewMonth.split('-').map(Number);viewMonth=ymd(new Date(y,m-1+n,1)).slice(0,7);render()};
@@ -435,7 +440,7 @@ $('tfForm').onsubmit=e=>{
   $('tfAmt').value='';$('tfMsg').textContent='';$('entryDlg').close();changed();
 };
 $('subType').onchange=()=>$('subCat').replaceChildren(...CATS[$('subType').value].map(c=>new Option(c)));
-$('undoBtn').onclick=()=>{if(lastDel){data.items.push(lastDel);lastDel=null;$('undo').hidden=true;changed()}};
+$('undoBtn').onclick=()=>{if(undoAct){undoAct();undoAct=null}else if(lastDel){data.items.push(lastDel);lastDel=null;changed()}$('undo').hidden=true};
 $('openSet').addEventListener('click',()=>$('menu').close());
 $('mBal').onclick=()=>{$('menu').close();$('balDlg').showModal()};
 $('mCsv').onclick=()=>$('csv').click();
@@ -445,7 +450,7 @@ function pane(k){[['entry','entryPane','tabEntry'],['sub','subPane','tabSub'],['
 $('tabEntry').onclick=()=>pane('entry');$('tabSub').onclick=()=>pane('sub');$('tabTf').onclick=()=>pane('tf');
 $('fab').onclick=()=>{stopEdit();pane('entry');$('entryDlg').showModal()};
 $('mSel').onchange=e=>{viewMonth=e.target.value;selDay=viewMonth===ymd().slice(0,7)?ymd():'';render()};
-const TABS={home:['hero','secTop','status','secSub','secCal'],hist:['secHist'],graph:['secPie','secLine','secCat','secMeth','secMon']};
+const TABS={home:['hero','secTop','status','secQuick','secSub','secCal'],hist:['secHist'],graph:['secPie','secLine','secCat','secMeth','secMon']};
 function showTab(t){
   const on=new Set(TABS[t]);Object.values(TABS).flat().forEach(id=>$(id).hidden=!on.has(id));
   document.querySelectorAll('#nav [data-tab]').forEach(b=>{const a=b.dataset.tab===t;b.className=a?'on':'';b.setAttribute('aria-current',a?'page':'false')});
@@ -454,6 +459,52 @@ function showTab(t){
 document.querySelectorAll('#nav [data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 $('mMenuTab').onclick=()=>$('menu').showModal();
 showTab('home');
+let lastFile=null;
+async function scanCanvas(f,fx){
+  const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1600/Math.max(b.width,b.height)),w=Math.round(b.width*k),h=Math.round(b.height*k),c=document.createElement('canvas');
+  c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0,w,h);
+  if(!fx)return c;
+  const im=x.getImageData(0,0,w,h),d=im.data,g=new Float32Array(w*h),I=new Float64Array((w+1)*(h+1));
+  for(let i=0;i<w*h;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+  for(let y=0;y<h;y++){let r=0;for(let u=0;u<w;u++){r+=g[y*w+u];I[(y+1)*(w+1)+u+1]=I[y*(w+1)+u+1]+r}}
+  const R=Math.round(Math.max(w,h)/20);
+  for(let y=0;y<h;y++){
+    const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);
+    for(let u=0;u<w;u++){
+      const x0=Math.max(0,u-R),x1=Math.min(w,u+R+1),m=(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0));
+      const v=Math.max(0,Math.min(1,(g[y*w+u]/(m+1)-.7)/.28))*255,p=(y*w+u)*4;d[p]=d[p+1]=d[p+2]=v;
+    }
+  }
+  x.putImageData(im,0,0);return c;
+}
+$('scanOn').onchange=()=>{if(lastFile)receipt(lastFile)};
+let qEditing=false,lastQ=0;
+function renderQuick(){
+  const l=$('quickList');l.replaceChildren();
+  $('quickNote').textContent=!data.quick.length?'「＋」の入力画面で内容を入れて「この内容をクイック登録に追加」を押すと、ここにボタンができます。':qEditing?'ボタンを押すと、そのボタンを削除します。':'押すと、今日の日付で記録します。';
+  data.quick.forEach(q=>{
+    const b=document.createElement('button');b.type='button';
+    b.textContent=(qEditing?'× ':'')+`${q.label}　${q.type==='in'?'+':''}${yen(q.amount)}`;
+    b.onclick=()=>{if(qEditing){data.quick=data.quick.filter(x=>x.id!==q.id);changed()}else quickAdd(q)};
+    l.append(b);
+  });
+}
+function quickAdd(q){
+  if(Date.now()-lastQ<1000)return;lastQ=Date.now();
+  const it={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),date:ymd(),type:q.type,category:q.category,method:q.method,memo:q.memo,amount:q.amount};
+  data.items.push(it);viewMonth=ymd().slice(0,7);selDay=ymd();lastDel=null;
+  undoAct=()=>{data.items=data.items.filter(i=>i.id!==it.id);changed()};
+  $('undo').querySelector('span').textContent=`${q.label} ${yen(q.amount)} を記録しました`;
+  changed();$('undo').hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>$('undo').hidden=true,8000);
+}
+$('qEdit').onclick=()=>{qEditing=!qEditing;$('qEdit').textContent=qEditing?'完了':'編集';renderQuick()};
+$('qAdd').onclick=()=>{
+  const amount=Math.round(+$('amount').value);
+  if(!(amount>0)){$('ocr').textContent='金額を入れてから押してください。';return}
+  const memo=$('memo').value.trim(),cat=$('cat').value;
+  data.quick.push({id:Date.now().toString(36),label:memo||cat,type,category:cat,method:$('method').value,memo,amount});
+  changed();$('ocr').textContent='クイック登録に追加しました。ホームのボタンを押すと、今日の日付で記録できます。';
+};
 let monC;
 function renderMon(){
   monC?.destroy();if(!window.Chart)return;
