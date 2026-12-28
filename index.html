@@ -62,7 +62,6 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
       <div style="position:relative;height:260px"><canvas id="chart"></canvas></div>
       </section>
   <section class="card" id="secPie"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
-  <section class="card" id="secCat"><h2>カテゴリ別の支出（この月）</h2><div id="catList"></div></section>
   <section class="card" id="secMeth"><h2>手段別の入出金（この月）</h2><div id="methodList"></div></section>
   <section class="card" id="secMon"><h2>月別の収支（直近6か月）</h2><div style="position:relative;height:240px"><canvas id="monChart"></canvas></div></section>
   <section class="card" id="secHist"><h2>履歴</h2><div id="crumb" class="row"></div><input id="q" type="search" placeholder="検索（店名・カテゴリ・金額。全期間から探します）">
@@ -170,17 +169,6 @@ function render(){
   $('heroLabel').textContent=`${+month.slice(5)}月の残り予算`;
   const bal=base()+sum(data.items,'in')-sum(data.items,'out');
   $('goal').textContent=data.goal>0?(bal>=data.goal?`貯金目標 ${yen(data.goal)} を達成しました`:`貯金目標 ${yen(data.goal)} まであと ${yen(data.goal-bal)}（${Math.max(0,Math.round(bal/data.goal*100))}%）`):'';
-  const by={};cur.filter(x=>x.type==='out').forEach(x=>by[x.category]=(by[x.category]||0)+x.amount);
-  const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
-  $('catList').textContent=rows.length?'':'この月の支出はありません。';
-  rows.forEach(([c,v])=>{
-    const cap=data.cb[c],box=document.createElement('div'),t=document.createElement('div'),bar=document.createElement('div'),fill=document.createElement('i'),n=document.createElement('b');
-    t.style.cssText='display:flex;justify-content:space-between';t.append(c+(cap?`（予算 ${yen(cap)}）`:''));
-    n.textContent=yen(v)+(cap&&v>cap?' 超過':'');if(cap&&v>cap)n.className='out';t.append(n);
-    bar.style.cssText='height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:3px 0 8px';
-    fill.style.cssText=`display:block;height:100%;width:${Math.min(100,v/(cap||rows[0][1])*100)}%;background:${cap&&v>cap?'var(--out)':'var(--main)'}`;
-    bar.append(fill);box.append(t,bar);$('catList').append(box);
-  });
   const mt={};cur.filter(x=>x.type!=='xfer').forEach(x=>{const k=x.method||'未設定';(mt[k]=mt[k]||{in:0,out:0})[x.type]+=x.amount});
   $('methodList').textContent=Object.keys(mt).length?'':'この月の記録はありません。';
   Object.entries(mt).forEach(([k,v])=>{const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');d.style.cssText='display:flex;justify-content:space-between;gap:8px;padding:3px 0';a.textContent=k;b.textContent=`+${yen(v.in)}　-${yen(v.out)}`;d.append(a,b);$('methodList').append(d)});
@@ -446,7 +434,7 @@ function pane(k){[['entry','entryPane','tabEntry'],['sub','subPane','tabSub'],['
 $('tabEntry').onclick=()=>pane('entry');$('tabSub').onclick=()=>pane('sub');$('tabTf').onclick=()=>pane('tf');
 $('fab').onclick=()=>{stopEdit();pane('entry');$('entryDlg').showModal()};
 $('mSel').onchange=e=>{viewMonth=e.target.value;selDay=viewMonth===ymd().slice(0,7)?ymd():'';render()};
-const TABS={home:['hero','secTop','status','secQuick','secSub','secCal'],hist:['secHist'],graph:['secPie','secLine','secCat','secMeth','secMon']};
+const TABS={home:['hero','secTop','status','secQuick','secSub','secCal'],hist:['secHist'],graph:['secPie','secLine','secMeth','secMon']};
 function showTab(t){
   const on=new Set(TABS[t]);Object.values(TABS).flat().forEach(id=>$(id).hidden=!on.has(id));
   document.querySelectorAll('#nav [data-tab]').forEach(b=>{const a=b.dataset.tab===t;b.className=a?'on':'';b.setAttribute('aria-current',a?'page':'false')});
