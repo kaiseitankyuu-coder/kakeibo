@@ -58,9 +58,9 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
   <section class="card" id="secCal"><h2>カレンダー</h2><p><small>↻ は、これから自動で記録される定期（支払い・入金）の予定です。</small></p><div id="cal"></div><div id="dayDetail" style="margin-top:16px"></div></section>
   <section class="card" id="secSub"><h2>定期（支払い・入金）</h2><p><small id="subTotal"></small></p><ul id="subList"></ul></section>
   <section class="card" id="secLine"><h2>推移グラフ</h2>
-      <div class="row" id="tabs"><button data-g="bal">合計残高</button><button data-g="cum">今月の支出累計</button><button data-g="day">日別の入出金</button></div>
+      <div class="row" id="tabs"><button data-g="bal">合計残高</button><button data-g="cum">支出累計</button><button data-g="day">日別の入出金</button></div>
       <div class="row" id="pers"><button data-p="30">1ヶ月</button><button data-p="90">3ヶ月</button><button data-p="180">6ヶ月</button><button data-p="365">1年</button><button data-p="all">全期間</button></div>
-      <div style="position:relative;height:260px"><canvas id="chart"></canvas></div>
+      <div style="position:relative;height:260px"><canvas id="chart"></canvas></div><small id="perNote" style="display:block;margin-top:8px"></small>
       </section>
   <section class="card" id="secPie"><h2>円グラフ（この月）</h2><div class="pies"><div><canvas id="pieOut"></canvas></div><div><canvas id="pieIn"></canvas></div><div><canvas id="pieBal"></canvas></div></div></section>
   <section class="card" id="secMeth"><h2>手段別の入出金（この月）</h2><div id="methodList"></div></section>
@@ -182,7 +182,7 @@ function render(){
   $('updated').textContent=u?`最終更新 ${u.getMonth()+1}月${u.getDate()}日 ${u.getHours()}時${String(u.getMinutes()).padStart(2,'0')}分`:'まだ更新していません';
   document.querySelectorAll('[data-f]').forEach(b=>b.className=b.dataset.f===filter?'on':'');
   document.querySelectorAll('[data-g]').forEach(b=>b.className=b.dataset.g===graph?'on':'');
-  document.querySelectorAll('[data-p]').forEach(b=>b.className=b.dataset.p===per?'on':'');$('pers').hidden=graph!=='bal';
+  document.querySelectorAll('[data-p]').forEach(b=>b.className=b.dataset.p===per?'on':'');
   $('list').replaceChildren(...data.items.filter(x=>(query?[x.memo,x.category,x.date,x.amount].join(' ').toLowerCase().includes(query.toLowerCase()):x.date.startsWith(month))&&(filter==='all'||x.type===filter)&&(!catF||(x.category===catF&&x.type===catT))).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>{
     const li=document.createElement('li'),s=document.createElement('span'),a=document.createElement('b'),d=document.createElement('button');
     s.textContent=`${x.date}　${x.category}${x.method?'　['+x.method+']':''}　${x.memo}`;
@@ -195,28 +195,34 @@ function render(){
   if(!$('list').children.length)$('list').textContent='履歴はまだありません。入力するかレシートを読み込んでください。';
   draw(month);
 }
-function draw(month){
+function draw(){
   if(!window.Chart)return;
-  const today=ymd(),days=[];
-  const last=month===today.slice(0,7)?data.items.reduce((m,x)=>x.date.startsWith(month)&&x.date>m?x.date:m,today):due(month,31);
-  for(let i=1;i<=+last.slice(8);i++)days.push(`${month}-${String(i).padStart(2,'0')}`);
-  const on=(d,t)=>sum(data.items.filter(x=>x.date===d),t);
-  const line=(label,values,color)=>({label,data:values,borderColor:color,backgroundColor:color,cubicInterpolationMode:'monotone',pointRadius:2});
-  let labels=days,sets,acc,longR=false;
+  const today=ymd(),ad=(d,n)=>{const[y,m,dd]=d.split('-').map(Number);return ymd(new Date(y,m-1,dd+n))};
+  const first=data.items.reduce((m,x)=>x.date<m?x.date:m,today);
+  const N=per==='all'?Math.max(30,Math.round((new Date(today+'T00:00:00')-new Date(first+'T00:00:00'))/864e5)+1):+per;
+  const st=ad(today,-(N-1)),step=N<=30?1:Math.ceil(N/30),ends=[];
+  for(let e=today;e>=st;e=ad(e,-step))ends.push(e);
+  ends.reverse();
+  const sorted=data.items.filter(x=>x.type==='in'||x.type==='out').sort((a,b)=>a.date.localeCompare(b.date));
+  const line=(label,values,color)=>({label,data:values,borderColor:color,backgroundColor:color,cubicInterpolationMode:'monotone',pointRadius:N<=30?2:0});
+  let sets,j=0;
   if(graph==='bal'){
-    const ad=(d,n)=>{const[y,m,dd]=d.split('-').map(Number);return ymd(new Date(y,m-1,dd+n))};
-    const first=data.items.reduce((m,x)=>x.date<m?x.date:m,today);
-    const N=per==='all'?Math.max(30,Math.round((new Date(today+'T00:00:00')-new Date(first+'T00:00:00'))/864e5)+1):+per;
-    const st=ad(today,-(N-1)),step=N<=30?1:Math.ceil(N/30),ds=[];
-    for(let i=0;i<N;i+=step)ds.push(ad(st,i));
-    if(ds[ds.length-1]!==today)ds.push(today);
-    const sorted=[...data.items].sort((a,b)=>a.date.localeCompare(b.date));let j=0,run=base();
-    const vals=ds.map(d=>{while(j<sorted.length&&sorted[j].date<=d){const x=sorted[j++];run+=x.type==='in'?x.amount:x.type==='out'?-x.amount:0}return run});
-    labels=ds;longR=N>120;sets=[line('合計残高',vals,'#60a5fa')];sets[0].pointRadius=N<=30?2:0;
-  }else if(graph==='cum'){acc=0;sets=[line('支出累計',days.map(d=>acc+=on(d,'out')),'#f87171')]}
-  else sets=[line('入金',days.map(d=>on(d,'in')),'#34d399'),line('支出',days.map(d=>on(d,'out')),'#f87171')];
+    let run=base();
+    sets=[line('合計残高',ends.map(d=>{while(j<sorted.length&&sorted[j].date<=d){const x=sorted[j++];run+=x.type==='in'?x.amount:-x.amount}return run}),'#60a5fa')];
+  }else{
+    while(j<sorted.length&&sorted[j].date<st)j++;
+    if(graph==='cum'){
+      let run=0;
+      sets=[line('支出累計',ends.map(d=>{while(j<sorted.length&&sorted[j].date<=d){const x=sorted[j++];if(x.type==='out')run+=x.amount}return run}),'#f87171')];
+    }else{
+      const inn=[],out=[];
+      ends.forEach(d=>{let a=0,b=0;while(j<sorted.length&&sorted[j].date<=d){const x=sorted[j++];if(x.type==='in')a+=x.amount;else b+=x.amount}inn.push(a);out.push(b)});
+      sets=[line('入金',inn,'#34d399'),line('支出',out,'#f87171')];
+    }
+  }
+  $('perNote').textContent=step>1?`${step}日ごとの${graph==='day'?'合計':'時点'}で表示しています。`:'';
   chart?.destroy();
-  chart=new Chart($('chart'),{type:'line',data:{labels:labels.map(d=>graph==='bal'&&longR?d.slice(2,7).replace('-','/'):d.slice(5).replace('-','/')),datasets:sets},options:{maintainAspectRatio:false,animation:false}});
+  chart=new Chart($('chart'),{type:'line',data:{labels:ends.map(d=>N>120?d.slice(2,7).replace('-','/'):d.slice(5).replace('-','/')),datasets:sets},options:{maintainAspectRatio:false,animation:false}});
 }
 function setType(t){
   type=t;document.querySelectorAll('[data-type]').forEach(b=>b.className=b.dataset.type===t?'on':'');
