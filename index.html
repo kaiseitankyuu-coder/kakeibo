@@ -71,7 +71,7 @@ dialog{border:1px solid var(--line);border-radius:16px;width:min(92vw,480px);pad
 </main>
 <dialog id="menu"><h2>メニュー</h2><div class="col"><button id="openSet">設定・同期（予算・貯金目標・合言葉）</button><button id="mBal">手段別の残高と振替</button><button id="mCsv">履歴をCSVで保存</button><button id="mClose">閉じる</button></div></dialog>
 <dialog id="entryDlg"><div class="row"><button type="button" id="tabEntry" class="on">入出金</button><button type="button" id="tabSub">定期（支払い・入金）</button><button type="button" id="tabTf">振替</button></div><div id="entryPane"><h2>レシート読み取り</h2>
-      <label id="drop">画像を選択、またはここにドロップ<input type="file" id="file" accept="image/*" hidden></label>
+      <label id="drop">画像・PDFを選択、またはここにドロップ<input type="file" id="file" accept="image/*,application/pdf,.pdf" hidden></label>
       <p><small id="ocr">読み取った内容は下の入力欄に入ります。確認して「追加する」を押してください。</small></p>
       <h2>入出金を入力</h2>
       <form id="form">
@@ -241,10 +241,27 @@ $('form').onsubmit=e=>{
   $('amount').value=$('memo').value='';$('entryDlg').close();$('ocr').textContent=old?'更新しました。':'追加しました。';viewMonth=f.date.slice(0,7);changed();
   if(img&&meta.url)upImg(it,img);
 };
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+async function pdfToImage(f){
+  if(!window.pdfjsLib){
+    await new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src=PDFJS+'pdf.min.js';sc.onload=ok;sc.onerror=ng;document.head.append(sc)});
+    pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';
+  }
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pg=await pdf.getPage(1);
+  const sc=Math.min(2,2400/pg.getViewport({scale:1}).width),vp=pg.getViewport({scale:sc}),c=document.createElement('canvas');
+  c.width=vp.width;c.height=vp.height;
+  await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  return new File([blob],'receipt.png',{type:'image/png'});
+}
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])][0];if(f&&$('entryDlg').open&&!$('entryPane').hidden){e.preventDefault();receipt(f)}});
 async function receipt(f){
-  if(!f?.type.startsWith('image/'))return;
+  if(!f)return;
+  const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+  if(!isPdf&&!f.type.startsWith('image/')){$('ocr').textContent='画像かPDFを選んでください。';return}
   if(!window.Tesseract){$('ocr').textContent='読み取り機能を取得できません。通信を確認するか、手入力してください。';return}
   $('ocr').textContent='読み取り中…（初回は1分ほどかかることがあります）';
+  if(isPdf){try{f=await pdfToImage(f)}catch{$('ocr').textContent='PDFを開けませんでした。通信を確認するか、画像で試してください。';return}}
   pendingImg=await shrink(f).catch(()=>'');
   let worker;
   try{
